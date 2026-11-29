@@ -83,6 +83,8 @@ export async function writeVault(record: VaultRecord): Promise<void> {
 export async function deleteVault(): Promise<void> {
   try {
     localStorage.removeItem(LS_KEY);
+    // Las fechas que lee Val Q (share.ts) también se van.
+    localStorage.removeItem('midiario.dias');
   } catch {
     /* nada */
   }

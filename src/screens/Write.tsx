@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { celebrate } from '../components/Confetti';
 import { Icon } from '../components/Icon';
+import { CapsuleBanner, CapsuleCard, DreamCard, TodoEditor, TodoToday } from '../components/DayExtras';
 import { InkPad } from '../components/Ink';
 import { ScreenHeader } from '../components/ui';
 import { MOODS, PAPERS, PAPER_COLORS, TEMPLATES } from '../lib/config';
-import { addDays, formatLong, graceDay, type ISODate } from '../lib/dates';
+import { addDays, clockOf, formatLong, graceDay, type ISODate } from '../lib/dates';
 import { dayStatus, hasContent, normTag, onThisDay, promptFor, streak, suggestTags, tagCounts } from '../lib/engine';
 import { haptic, toast } from '../lib/feedback';
 import { actions } from '../lib/store';
@@ -39,7 +40,6 @@ export function WriteScreen({ state, date, today, now, onOpenDay }: { state: App
   const [mode, setMode] = useState<Mode>(defaultMode);
   const [text, setText] = useState(entry.text ?? '');
   const [best, setBest] = useState(entry.best ?? '');
-  const [tomorrow, setTomorrow] = useState(entry.tomorrow ?? '');
   const [pageIx, setPageIx] = useState(0);
   const [newTag, setNewTag] = useState('');
   const [paper, setPaper] = useState<Paper>(s.paper);
@@ -57,29 +57,30 @@ export function WriteScreen({ state, date, today, now, onOpenDay }: { state: App
   const memories = isToday ? onThisDay(state, today) : [];
   const template = TEMPLATES.find((t) => t.id === entry.template);
   const all = tagCounts(state);
-  const suggestions = suggestTags(state, { ...entry, text, best, tomorrow });
+  const suggestions = suggestTags(state, { ...entry, text, best });
+  // En la mañana de hoy, «¿Qué soñaste?» sale arriba de todo; el resto del día, más abajo.
+  const morning = isToday && clockOf(now) < '12:00';
 
   // Si cambias de día, se cargan sus textos.
   useEffect(() => {
     const e = state.entries[date];
     setText(e?.text ?? '');
     setBest(e?.best ?? '');
-    setTomorrow(e?.tomorrow ?? '');
     setPageIx(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);
 
-  const save = useDebounced(() => actions.editDay(date, { text, best, tomorrow }), 700);
+  const save = useDebounced(() => actions.editDay(date, { text, best }), 700);
 
   const saveDay = () => {
     save.flush();
-    const willHave = hasContent({ ...entry, text, best, tomorrow });
+    const willHave = hasContent({ ...entry, text, best });
     if (!willHave) {
       toast('Escribe algo (o elige tu carita) para guardar tu día.', 'neutral');
       return;
     }
     const first = !entry.savedAt;
-    actions.editDay(date, { text, best, tomorrow }, { save: true });
+    actions.editDay(date, { text, best }, { save: true });
     haptic([20, 40, 20]);
     if (first && isToday) {
       celebrate('day');
@@ -115,6 +116,10 @@ export function WriteScreen({ state, date, today, now, onOpenDay }: { state: App
           </button>
         </section>
       )}
+
+      {isToday && <CapsuleBanner state={state} today={today} />}
+      {morning && <DreamCard key={`dream-${date}`} date={date} entry={entry} />}
+      <TodoToday state={state} date={date} today={today} />
 
       {memories.map((m) => (
         <button key={m.label} type="button" className="card dy-memory" onClick={() => onOpenDay(m.entry.date)}>
@@ -272,20 +277,10 @@ export function WriteScreen({ state, date, today, now, onOpenDay }: { state: App
             onBlur={save.flush}
           />
         </label>
-        <label className="lbl-field">
-          <span>➡️ Para mañana</span>
-          <input
-            className="field"
-            value={tomorrow}
-            maxLength={500}
-            onChange={(e) => {
-              setTomorrow(e.target.value);
-              save.run();
-            }}
-            onBlur={save.flush}
-          />
-        </label>
+        <TodoEditor key={`todo-${date}`} date={date} entry={entry} />
       </section>
+
+      {!morning && <DreamCard key={`dream-${date}`} date={date} entry={entry} />}
 
       <section className="card">
         <h2 className="card-title">Etiquetas</h2>
@@ -340,6 +335,8 @@ export function WriteScreen({ state, date, today, now, onOpenDay }: { state: App
           </button>
         </div>
       </section>
+
+      {isToday && <CapsuleCard state={state} today={today} />}
     </main>
   );
 }

@@ -83,3 +83,58 @@ test('escribe a mano en la hoja con renglones y se ve en el calendario', async (
   await expect(page.locator('.tile').filter({ hasText: 'Días seguidos' })).toContainText('1');
   await expect(page.getByText('Una semana')).toBeVisible();
 });
+
+test('1.5: para mañana con ✓, qué soñaste, cápsula del tiempo y fechas para Val Q', async ({ page }) => {
+  await setup(page);
+  // En la noche: la lista para mañana y una cápsula que se abre en 6 meses.
+  await page.getByLabel('Agregar para mañana').fill('Llevar el mandil');
+  await page.getByRole('button', { name: 'Agregar a mañana' }).click();
+  await page.getByLabel('Agregar para mañana').fill('Repasar anatomía');
+  await page.getByLabel('Agregar para mañana').press('Enter');
+  await expect(page.getByLabel('Para mañana, 2')).toHaveValue('Repasar anatomía');
+  await page.getByRole('radio', { name: '⌨️ Teclado o voz' }).click();
+  await page.getByLabel('Lo que pasó hoy').fill('Día largo en la U.');
+  await page.getByRole('button', { name: 'Guardar mi día' }).click();
+  await expect(page.getByText('Día guardado · 100 %')).toBeVisible();
+
+  await page.getByRole('button', { name: '✉️ Escribir una carta' }).click();
+  await page.getByRole('radio', { name: '6 meses' }).click();
+  await page.getByLabel('Tu carta').fill('Hola, yo del futuro: ojalá hayas aprobado.');
+  await page.getByRole('button', { name: '🔒 Cerrar la cápsula' }).click();
+  await expect(page.getByText(/Tienes 1 cápsula cerrada: la próxima se abre el 25 de mayo de 2027/)).toBeVisible();
+  await expect(page.getByText('ojalá hayas aprobado')).toHaveCount(0);
+
+  // A la mañana siguiente: «¿Qué soñaste?» arriba y la lista de anoche para marcar.
+  await page.clock.setFixedTime(new Date('2026-11-26T07:00:00-04:00'));
+  await page.reload();
+  await draw(page, PATTERN);
+  await expect(page.getByRole('heading', { name: '🌙 ¿Qué soñaste?' })).toBeVisible();
+  await page.getByLabel('Qué soñaste').fill('Volaba sobre La Paz');
+  await expect(page.getByRole('heading', { name: '✅ Para hoy' })).toBeVisible();
+  await expect(page.locator('.dy-count')).toHaveText('0 de 2');
+  await page.getByRole('checkbox', { name: 'Llevar el mandil' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Llevar el mandil' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('.dy-count')).toHaveText('1 de 2');
+  await page.getByRole('button', { name: '➡️ Pasar lo que falta a mañana (1)' }).click();
+  await expect(page.getByLabel('Para mañana, 1')).toHaveValue('Repasar anatomía');
+
+  // Val Q solo recibe fechas.
+  const dias = await page.evaluate(() => localStorage.getItem('midiario.dias'));
+  expect(dias).toContain('"2026-11-25":1');
+  expect(dias).not.toContain('anatom');
+
+  await nav(page, 'Buscar');
+  await page.getByLabel('Buscar').fill('volaba');
+  await expect(page.locator('.item')).toHaveCount(1);
+
+  // Seis meses después, la cápsula se abre sola.
+  await page.clock.setFixedTime(new Date('2027-05-25T08:00:00-04:00'));
+  await page.reload();
+  await draw(page, PATTERN);
+  await expect(page.getByText('💌 Se abrió tu cápsula del tiempo')).toBeVisible();
+  await page.getByRole('button', { name: 'Abrir la carta' }).click();
+  await expect(page.getByText('Hola, yo del futuro: ojalá hayas aprobado.')).toBeVisible();
+  await page.getByRole('button', { name: 'Ya la leí' }).click();
+  await expect(page.getByText('💌 Se abrió tu cápsula del tiempo')).toHaveCount(0);
+  await expect(page.getByText('💌 Cartas que ya abriste (1)')).toBeVisible();
+});

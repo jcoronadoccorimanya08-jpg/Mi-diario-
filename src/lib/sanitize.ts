@@ -52,6 +52,15 @@ export function sanitizeEntries(v: unknown): Record<string, Entry> {
     if (pages.length) entry.pages = pages;
     if (str(e.best, 500)) entry.best = str(e.best, 500);
     if (str(e.tomorrow, 500)) entry.tomorrow = str(e.tomorrow, 500);
+    const todo = arr(e.todo)
+      .filter(isObj)
+      .map((x) => ({ t: str(x.t, 120).trim(), ok: x.ok === true }))
+      .filter((x) => x.t)
+      .slice(0, 8)
+      .map((x) => (x.ok ? { t: x.t, ok: true as const } : { t: x.t }));
+    if (todo.length) entry.todo = todo;
+    if (str(e.dream, 4000)) entry.dream = str(e.dream, 4000);
+    if (e.noDream === true) entry.noDream = true;
     if (tags.length) entry.tags = tags;
     if (e.fav === true) entry.fav = true;
     if (str(e.template, 20)) entry.template = str(e.template, 20);
@@ -85,5 +94,18 @@ export function sanitizeState(v: unknown): AppState | null {
   if (!isObj(v) || v.schema !== 1) return null;
   const settings = sanitizeSettings(v.settings);
   if (!settings) return null;
-  return { schema: 1, settings, entries: sanitizeEntries(v.entries) };
+  const state: AppState = { schema: 1, settings, entries: sanitizeEntries(v.entries) };
+  const capsules = arr(v.capsules)
+    .filter(isObj)
+    .map((c) => {
+      const id = str(c.id, 40);
+      const text = str(c.text, 20000);
+      if (!id || !text || !isValidISODate(c.at) || !isValidISODate(c.open)) return null;
+      return { id, at: c.at, open: c.open, text, ...(stamp(c.read) ? { read: stamp(c.read)! } : {}) };
+    })
+    .filter((c): c is NonNullable<typeof c> => c !== null)
+    .slice(0, 200);
+  // Una lista vacía también se guarda (así se nota si una versión vieja la borró al sincronizar).
+  if (Array.isArray(v.capsules)) state.capsules = capsules;
+  return state;
 }

@@ -3,7 +3,7 @@ import { PageView } from '../components/Ink';
 import { ScreenHeader, SectionTitle } from '../components/ui';
 import { MOODS } from '../lib/config';
 import { addDays, formatLong, rangeDates, weekday, type ISODate } from '../lib/dates';
-import { hasContent, search } from '../lib/engine';
+import { hasContent, search, todoOf } from '../lib/engine';
 import type { AppState, Entry } from '../lib/types';
 
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -140,10 +140,22 @@ export function DayRead({ state, date, entry, today, onEdit, onClose }: { state:
           <b>⭐ Lo mejor:</b> {entry.best}
         </p>
       )}
-      {entry?.tomorrow && (
+      {entry?.dream && (
         <p>
-          <b>➡️ Para mañana:</b> {entry.tomorrow}
+          <b>🌙 Soñaste:</b> {entry.dream}
         </p>
+      )}
+      {todoOf(entry).length > 0 && (
+        <div>
+          <b>➡️ Para el día siguiente:</b>
+          <ul className="dy-read-todo">
+            {todoOf(entry).map((x, i) => (
+              <li key={i} className={x.ok ? 'ok' : ''}>
+                {x.ok ? '✓' : '○'} {x.t}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {!!entry?.tags?.length && <p className="muted">{entry.tags.map((t) => `#${t}`).join(' ')}</p>}
       <button type="button" className="btn" onClick={onEdit} disabled={date > today}>

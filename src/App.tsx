@@ -11,6 +11,7 @@ import { toast } from './lib/feedback';
 import { useMediaQuery, useToday } from './lib/hooks';
 import { applyLook, readLook, type Look } from './lib/look';
 import { actions, currentBackup, getState, lock, onSaveError, useStore } from './lib/store';
+import { publishDays } from './lib/share';
 import { buildWidgetPayload, sendWidget } from './lib/widget';
 import { CalendarScreen } from './screens/Calendar';
 import { LockScreen } from './screens/Lock';
@@ -60,6 +61,11 @@ export function App() {
   useEffect(() => {
     if (state) sendWidget(buildWidgetPayload(state, now));
   }, [state, now]);
+
+  // Para Val Q (en este teléfono): solo qué días escribiste, para su «Diario del día». Nunca el texto.
+  useEffect(() => {
+    if (state) publishDays(state);
+  }, [state, today]);
 
   // Bloqueo automático y cortina de privacidad al salir de la app.
   useEffect(() => {

@@ -102,6 +102,12 @@ export function formatLong(date: ISODate): string {
   return `${DIAS[weekday(date)]} ${d} de ${MESES[m - 1]}`;
 }
 
+/** "6 de noviembre de 2026" */
+export function formatWithYear(date: ISODate): string {
+  const { y, m, d } = split(date);
+  return `${d} de ${MESES[m - 1]} de ${y}`;
+}
+
 /** "6 nov" */
 export function formatShort(date: ISODate): string {
   const { m, d } = split(date);

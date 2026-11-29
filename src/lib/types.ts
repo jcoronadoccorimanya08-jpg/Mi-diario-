@@ -26,6 +26,24 @@ export interface Page {
 export type Paper = 'renglon-estrecho' | 'renglon' | 'renglon-ancho' | 'cuadros-chicos' | 'cuadros' | 'blanco';
 export type PaperColor = 'crema' | 'blanco' | 'oscuro';
 
+/** Una cosa para mañana. */
+export interface TodoItem {
+  t: string;
+  ok?: true;
+}
+
+/** Cápsula del tiempo (1.5): una carta para tu yo del futuro, cerrada hasta `open`. */
+export interface Capsule {
+  id: string;
+  /** Cuándo la escribiste. */
+  at: ISODate;
+  /** Cuándo se abre. */
+  open: ISODate;
+  text: string;
+  /** Cuándo la leíste. */
+  read?: string;
+}
+
 /** Un día del diario. */
 export interface Entry {
   date: ISODate;
@@ -36,8 +54,13 @@ export interface Entry {
   pages?: Page[];
   /** Lo mejor del día. */
   best?: string;
-  /** Para mañana. */
+  /** Para mañana (texto; desde la 1.5 se arma solo con `todo`, para las versiones viejas). */
   tomorrow?: string;
+  /** Para mañana como lista (1.5): lo anotas en la noche y al día siguiente lo marcas con ✓. */
+  todo?: TodoItem[];
+  /** ¿Qué soñaste? (1.5), o «No soñé / no me acuerdo». */
+  dream?: string;
+  noDream?: true;
   tags?: string[];
   fav?: true;
   /** Plantilla usada («examen», «viaje», «dificil»). */
@@ -71,4 +94,6 @@ export interface AppState {
   schema: 1;
   settings: Settings;
   entries: Record<ISODate, Entry>;
+  /** Cápsulas del tiempo (1.5). */
+  capsules?: Capsule[];
 }

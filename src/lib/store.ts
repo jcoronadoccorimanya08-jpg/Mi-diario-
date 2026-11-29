@@ -19,10 +19,11 @@ import {
   randomBytes,
   toB64,
 } from './crypto';
-import { type ISODate } from './dates';
-import { mergeEntries, normTag } from './engine';
+import { mergeCapsules } from './compat';
+import { addMonths, type ISODate } from './dates';
+import { mergeEntries, normTag, TODO_MAX, todoOf, todoText } from './engine';
 import { sanitizeState } from './sanitize';
-import type { Accent, AppState, Entry, Paper, PaperColor, Settings, TextSize } from './types';
+import type { Accent, AppState, Entry, Paper, PaperColor, Settings, TextSize, TodoItem } from './types';
 import { deleteVault, readVault, requestPersistence, writeVault, type LockRecord, type VaultRecord } from './vault';
 
 export type Phase = 'loading' | 'setup' | 'locked' | 'unlocked';
@@ -349,6 +350,69 @@ export const actions = {
       return { ...st, entries: { ...st.entries, [date]: next } };
     });
   },
+  /** «Para mañana» como lista (1.5). También deja el texto para las versiones viejas. */
+  setTodo(date: ISODate, items: TodoItem[]) {
+    update((st) => {
+      const prev = st.entries[date] ?? { date };
+      const todo = items.map((x) => ({ ...x, t: x.t.slice(0, 120) })).filter((x) => x.t.trim()).slice(0, TODO_MAX);
+      const next: Entry = { ...prev, date, updatedAt: new Date().toISOString() };
+      if (todo.length) {
+        next.todo = todo;
+        next.tomorrow = todoText(todo).slice(0, 500);
+      } else {
+        delete next.todo;
+        delete next.tomorrow;
+      }
+      return { ...st, entries: { ...st.entries, [date]: next } };
+    });
+  },
+  /** ✓ en algo de la lista (la de anoche se marca hoy). */
+  toggleTodo(date: ISODate, i: number) {
+    update((st) => {
+      const prev = st.entries[date];
+      if (!prev) return st;
+      const todo = todoOf(prev).map((x, j) => (j !== i ? x : x.ok ? { t: x.t } : { t: x.t, ok: true as const }));
+      return { ...st, entries: { ...st.entries, [date]: { ...prev, todo, tomorrow: todoText(todo).slice(0, 500), updatedAt: new Date().toISOString() } } };
+    });
+  },
+  /** Lo que no hiciste de la lista de `from` pasa a la de `to` (para el día siguiente). Devuelve cuántas pasó. */
+  carryTodo(from: ISODate, to: ISODate): number {
+    let n = 0;
+    update((st) => {
+      const left = todoOf(st.entries[from]).filter((x) => !x.ok);
+      const prev = st.entries[to] ?? { date: to };
+      const mine = todoOf(prev);
+      const add = left.filter((x) => !mine.some((y) => y.t.trim().toLowerCase() === x.t.trim().toLowerCase())).map((x) => ({ t: x.t }));
+      n = add.length;
+      if (!n) return st;
+      const todo = [...mine, ...add].slice(0, TODO_MAX);
+      return { ...st, entries: { ...st.entries, [to]: { ...prev, date: to, todo, tomorrow: todoText(todo).slice(0, 500), updatedAt: new Date().toISOString() } } };
+    });
+    return n;
+  },
+  /** ¿Qué soñaste? Con `none`, «No soñé / no me acuerdo». */
+  setDream(date: ISODate, dream: string, none = false) {
+    update((st) => {
+      const prev = st.entries[date] ?? { date };
+      const next: Entry = { ...prev, date, updatedAt: new Date().toISOString() };
+      const t = dream.trim().slice(0, 4000);
+      if (t) next.dream = t;
+      else delete next.dream;
+      if (none && !t) next.noDream = true;
+      else delete next.noDream;
+      return { ...st, entries: { ...st.entries, [date]: next } };
+    });
+  },
+  /** Cápsula del tiempo: una carta que se abre en `months` meses. */
+  addCapsule(text: string, months: number, today: ISODate) {
+    const t = text.trim().slice(0, 20000);
+    if (!t) return;
+    const id = `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    update((st) => ({ ...st, capsules: [...(st.capsules ?? []), { id, at: today, open: addMonths(today, months), text: t }] }));
+  },
+  readCapsule(id: string) {
+    update((st) => ({ ...st, capsules: (st.capsules ?? []).map((c) => (c.id === id && !c.read ? { ...c, read: new Date().toISOString() } : c)) }));
+  },
   toggleTag(date: ISODate, raw: string) {
     const tag = normTag(raw);
     if (!tag) return;
@@ -384,7 +448,8 @@ export const actions = {
       res = { added: m.added, joined: m.joined };
       const tags = [...new Set([...st.settings.tags, ...other.settings.tags])];
       const startDate = other.settings.startDate < st.settings.startDate ? other.settings.startDate : st.settings.startDate;
-      return { ...st, settings: { ...st.settings, tags, startDate }, entries: m.entries };
+      const capsules = mergeCapsules(st.capsules, other.capsules);
+      return { ...st, settings: { ...st.settings, tags, startDate }, entries: m.entries, ...(capsules ? { capsules } : {}) };
     });
     return res;
   },

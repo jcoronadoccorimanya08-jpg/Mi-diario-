@@ -2,13 +2,59 @@
  * Reglas de Mi Diario: funciones puras (la hora «de ahora» siempre se pasa).
  */
 import { BADGES, LATE_PCT, MOUNTAIN_DAYS, ON_TIME_PCT, PROMPTS } from './config';
-import { addDays, addMonths, appDay, graceDay, inTimeFor, maxDate, rangeDates, todayISO, type ISODate } from './dates';
-import type { AppState, Entry, Mood } from './types';
+import { addDays, addMonths, appDay, graceDay, inTimeFor, maxDate, rangeDates, todayISO, weekday, type ISODate } from './dates';
+import type { AppState, Capsule, Entry, Mood, TodoItem } from './types';
 
 /** ¿El día tiene algo escrito (o dibujado, o al menos tu ánimo)? */
 export function hasContent(e: Entry | undefined): boolean {
   if (!e) return false;
-  return Boolean(e.mood || e.text?.trim() || e.best?.trim() || e.tomorrow?.trim() || e.pages?.some((p) => p.strokes.length));
+  return Boolean(e.mood || e.text?.trim() || e.best?.trim() || e.tomorrow?.trim() || e.todo?.some((x) => x.t.trim()) || e.dream?.trim() || e.pages?.some((p) => p.strokes.length));
+}
+
+// ---------------------------------------------------------------- 1.5: para mañana, sueños y cápsulas
+
+export const TODO_MAX = 8;
+
+/** El texto de «para mañana» que leen las versiones viejas. */
+export const todoText = (items: TodoItem[]): string => items.map((x, i) => `${i + 1}. ${x.t}`).join('\n');
+
+const sameItem = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * La lista de «para mañana» de un día. La vieja (solo texto) se parte por líneas, comas o «1.». Si una versión vieja
+ * cambió el texto en tu otro dispositivo, gana ese texto (y se quedan los ✓ de lo que sigue igual).
+ */
+export function todoOf(e: Entry | undefined): TodoItem[] {
+  const t = e?.tomorrow?.trim() ?? '';
+  if (e?.todo?.length && t === todoText(e.todo).slice(0, 500).trim()) return e.todo;
+  if (!t) return [];
+  return t
+    .split(/\n|;|,|\s(?=\d+[.)]\s)/)
+    .map((x) => x.replace(/^\s*\d+[.)]\s*/, '').trim())
+    .filter(Boolean)
+    .slice(0, TODO_MAX)
+    .map((x) => (e?.todo?.some((y) => y.ok && sameItem(y.t, x)) ? { t: x, ok: true as const } : { t: x }));
+}
+
+export type CapsuleState = 'closed' | 'ready' | 'read';
+export function capsuleState(c: Capsule, today: ISODate): CapsuleState {
+  if (c.read) return 'read';
+  return c.open <= today ? 'ready' : 'closed';
+}
+
+/** ¿Te toca escribir una cápsula? Los domingos, si no escribiste ninguna en la última semana. */
+export function capsuleNudge(state: AppState, today: ISODate): boolean {
+  if (weekday(today) !== 0) return false;
+  return !(state.capsules ?? []).some((c) => c.at > addDays(today, -7));
+}
+
+
+/** Para Val Q (solo fechas, en este teléfono): los días escritos a tiempo de los últimos 30 días. */
+export function daysShare(state: AppState, now: Date): { v: 1; at: string; days: Record<ISODate, 1> } {
+  const today = appDay(now);
+  const days: Record<ISODate, 1> = {};
+  for (const d of rangeDates(addDays(today, -29), today)) if (dayStatus(state, d, now).kind === 'written') days[d] = 1;
+  return { v: 1, at: now.toISOString(), days };
 }
 
 export type DayStatus = { kind: 'before' } | { kind: 'open' } | { kind: 'written'; pct: number; late: boolean } | { kind: 'missed' };
@@ -126,7 +172,7 @@ export function search(state: AppState, q: { text?: string; tag?: string; fav?: 
     .filter((e) => !q.mood || e.mood === q.mood)
     .filter((e) => {
       if (!words.length) return true;
-      const t = clean([e.text, e.best, e.tomorrow, ...(e.tags ?? [])].filter(Boolean).join(' '));
+      const t = clean([e.text, e.best, e.tomorrow, e.dream, ...(e.tags ?? [])].filter(Boolean).join(' '));
       return words.every((w) => t.includes(w));
     })
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -239,7 +285,7 @@ export function mergeEntries(mine: Record<ISODate, Entry>, other: Record<ISODate
 }
 
 export function wordCount(e: Entry | undefined): number {
-  return clean([e?.text, e?.best, e?.tomorrow].filter(Boolean).join(' '))
+  return clean([e?.text, e?.best, e?.tomorrow, e?.dream].filter(Boolean).join(' '))
     .split(' ')
     .filter(Boolean).length;
 }

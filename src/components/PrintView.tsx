@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { renderPage } from './Ink';
 import { MOODS } from '../lib/config';
 import { formatLong, rangeDates } from '../lib/dates';
-import { hasContent } from '../lib/engine';
+import { hasContent, todoOf } from '../lib/engine';
 import type { AppState } from '../lib/types';
 import type { PrintRange } from '../screens/Progress';
 
@@ -62,9 +62,14 @@ export function PrintView({ state, range, onDone }: { state: AppState; range: Pr
                 <b>⭐ Lo mejor:</b> {e.best}
               </p>
             )}
-            {e.tomorrow && (
+            {e.dream && (
               <p>
-                <b>➡️ Para mañana:</b> {e.tomorrow}
+                <b>🌙 Soñé:</b> {e.dream}
+              </p>
+            )}
+            {todoOf(e).length > 0 && (
+              <p>
+                <b>➡️ Para mañana:</b> {todoOf(e).map((x) => `${x.ok ? '✓' : '○'} ${x.t}`).join(' · ')}
               </p>
             )}
             {!!e.tags?.length && <p className="print-tags">{e.tags.map((t) => `#${t}`).join(' ')}</p>}
