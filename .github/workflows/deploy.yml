@@ -1,4 +1,4 @@
-name: Pruebas y publicación
+name: Pruebas
 
 on:
   push:
@@ -36,24 +36,4 @@ jobs:
 
       - run: npm run e2e
 
-      - name: Preparar el sitio para GitHub Pages
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist
-
-  deploy:
-    name: Publicar en GitHub Pages
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: test
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
+# No se publica desde aquí: la app vive en /diario/ del sitio raíz (copia del build con BASE_PATH=/diario/).
