@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react';
 import { addDays, addMonths, appDay, diffDays, rangeDates, type ISODate } from './dates';
 import { dayStatus, hasContent, mountain, promptFor, streak } from './engine';
 import type { Accent, AppState, Mood } from './types';
+import { sendToRojo } from './rojo';
 
 export interface WidgetFrame {
   today: ISODate;
@@ -163,4 +164,5 @@ function sendRaw(msg: string) {
 export function sendWidget(payload: WidgetPayload): void {
   last = JSON.stringify(payload);
   sendRaw(last);
+  sendToRojo(last);
 }
